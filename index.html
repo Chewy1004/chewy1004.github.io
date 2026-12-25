@@ -37,12 +37,13 @@ d.dataset.mode=read('localStorage','theme')==='dark'?'dark':'light';
 if(matchMedia('(prefers-reduced-motion:no-preference)').matches){
  const t0=performance.now();let done=false;
  d.dataset.enter='wait';
- try{if(!sessionStorage.getItem('intro')&&!location.hash){sessionStorage.setItem('intro','seen');d.dataset.intro='show'}}catch{}
+ // Plays on every load or refresh. Moving between sections is not a load, and the Back button skips it.
+ if(performance.getEntriesByType('navigation')[0]?.type!=='back_forward')d.dataset.intro='show';
  const leave=()=>{if(done)return;done=true;d.dataset.enter='go';
   if(d.dataset.intro){d.dataset.intro='leave';setTimeout(()=>delete d.dataset.intro,750)}
   dispatchEvent(new Event('entered'))};
- addEventListener('DOMContentLoaded',()=>Promise.race([document.fonts.ready,new Promise(x=>setTimeout(x,1200))]).then(()=>setTimeout(leave,d.dataset.intro?Math.max(0,1500-(performance.now()-t0)):0)));
- setTimeout(leave,3000);
+ addEventListener('DOMContentLoaded',()=>Promise.race([document.fonts.ready,new Promise(x=>setTimeout(x,1200))]).then(()=>setTimeout(leave,d.dataset.intro?Math.max(0,2000-(performance.now()-t0)):0)));
+ setTimeout(leave,3500);
  for(const e of ['pointerdown','keydown','wheel','touchmove'])addEventListener(e,leave,{once:true,passive:true});
 }
 }
@@ -127,19 +128,19 @@ nav .logo{margin-right:auto;gap:8px;font-weight:600;font-size:18px}.logo svg:fir
 <symbol id="flags" viewBox="0 0 330 150"><path d="M0 74C110 92 220 70 320 6" fill="none" stroke="#8f5a38" stroke-width="3.500"/><g stroke="#8f5a38" stroke-width="3" stroke-linejoin="round"><path d="M12 77l44 5-26 42z" fill="#f6a99e"/><path d="M76 83l45-1-20 44z" fill="#a9c98c"/><path d="M140 80l44-9-12 47z" fill="#ffd98a"/><path d="M202 65l41-18-3 48z" fill="#f6a99e"/><path d="M260 38l36-24 4 46z" fill="#c7addb"/></g></symbol>
 </defs></svg>
 <style>
-.intro{display:none;position:fixed;inset:0;z-index:100;place-content:center;justify-items:center;text-align:center;padding:20px;background:repeating-linear-gradient(90deg,#fff9ef 0 70px,#fff1dd 70px 140px);animation:failsafe 0s 4.500s forwards}@keyframes failsafe{to{visibility:hidden}}
+.intro{display:none;position:fixed;inset:0;z-index:100;place-content:center;justify-items:center;text-align:center;padding:20px;background:repeating-linear-gradient(90deg,#fff9ef 0 70px,#fff1dd 70px 140px);animation:failsafe 0s 5s forwards}@keyframes failsafe{to{visibility:hidden}}
 [data-intro] .intro{display:grid}[data-intro=leave] .intro{transform:translateY(calc(-100% - 60px));transition:transform .7s cubic-bezier(.7,0,.25,1)}
 [data-mode=dark] .intro{background:repeating-linear-gradient(90deg,#33241f 0 70px,#3b2a24 70px 140px)}
 .intro .awn{position:absolute;left:0;right:0;top:100%;margin:0}
 .intro .mug{width:190px;height:200px;overflow:visible}.intro .peek{animation:peek .8s .1s cubic-bezier(.3,1.5,.5,1) both}@keyframes peek{from{transform:translateY(110px)}}
 .intro p{margin:0;opacity:0;animation:up .55s .2s ease-out forwards}@keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 .intro .t{font:400 clamp(34px,8vw,54px)/1.4 Pacifico,"Brush Script MT",cursive}.intro .q{font-size:18px;font-weight:700;margin-top:4px}.intro .q span{display:inline-block;opacity:0;animation:up .45s forwards}.intro .q{animation-duration:.01s}
-.intro .bar{width:min(280px,70vw);height:18px;margin-top:22px;border:3px solid #8f5a38;border-radius:99px;background:#fffdf8;overflow:hidden}.intro .bar i{display:block;height:100%;border-radius:99px;background:repeating-linear-gradient(90deg,#f7a061 0 14px,#fbc08e 14px 28px);transform-origin:0 0;animation:fill 1.400s cubic-bezier(.3,.6,.4,1) both}@keyframes fill{from{transform:scaleX(0)}}
+.intro .bar{width:min(280px,70vw);height:18px;margin-top:22px;border:3px solid #8f5a38;border-radius:99px;background:#fffdf8;overflow:hidden}.intro .bar i{display:block;height:100%;border-radius:99px;background:repeating-linear-gradient(90deg,#f7a061 0 14px,#fbc08e 14px 28px);transform-origin:0 0;animation:fill 1.900s cubic-bezier(.3,.6,.4,1) both}@keyframes fill{from{transform:scaleX(0)}}
 .intro .fl{position:absolute;width:34px;height:34px;color:#f0c49a;animation:drift 2.600s var(--w) ease-in-out infinite both}@keyframes drift{from{opacity:0;transform:translateY(40px) rotate(-12deg)}40%{opacity:.9}to{opacity:0;transform:translateY(-70px) rotate(14deg)}}[data-mode=dark] .fl{color:#6b4a3b}
 </style>
 <div class="intro" aria-hidden="true"><svg class="fl" style="left:12%;top:30%;--w:0s" viewBox="0 0 32 32"><use href="#paw"/></svg><svg class="fl" style="left:24%;top:72%;--w:0.5s" viewBox="0 0 32 32"><use href="#heart"/></svg><svg class="fl" style="left:38%;top:14%;--w:0.9s" viewBox="0 0 32 32"><use href="#paw"/></svg><svg class="fl" style="left:66%;top:80%;--w:0.3s" viewBox="0 0 32 32"><use href="#paw"/></svg><svg class="fl" style="left:78%;top:24%;--w:0.6s" viewBox="0 0 32 32"><use href="#heart"/></svg><svg class="fl" style="left:88%;top:62%;--w:0.1s" viewBox="0 0 32 32"><use href="#paw"/></svg>
 <svg class="mug" viewBox="0 0 220 230"><defs><clipPath id="rim"><path d="M-40-60h300v210H-40z"/></clipPath></defs><g clip-path="url(#rim)"><g class="peek"><use href="#head" x="20" y="6" width="180" height="147" style="--c:#ffb05e;--c2:#ec8436;--c3:#ffe9cc"/></g></g><g stroke="#5a3425" stroke-width="5" stroke-linejoin="round"><path d="M180 154c34-4 34 42-6 38" fill="none"/><path d="M34 140h152c0 50-24 84-76 84s-76-34-76-84z" fill="#fffdf8"/><g fill="#ffb05e" stroke-width="4"><ellipse cx="72" cy="142" rx="18" ry="13"/><ellipse cx="148" cy="142" rx="18" ry="13"/></g></g><path d="M110 206c-26-16-20-34-8-34 6 0 8 6 8 6s2-6 8-6c12 0 18 18-8 34z" fill="#f58d86"/></svg>
-<p class="t">Lloyd's Portfolio</p><p class="q"><span style="animation-delay:.45s">Make it work.</span> <span style="animation-delay:.7s">Make it right.</span> <span style="animation-delay:.95s">Make it fast.</span></p>
+<p class="t">Lloyd's Portfolio</p><p class="q"><span style="animation-delay:.3s">Make it work.</span> <span style="animation-delay:.5s">Make it right.</span> <span style="animation-delay:.7s">Make it fast.</span></p>
 <div class="bar"><i></i></div><div class="awn"></div></div>
 <nav aria-label="Main"><a class="logo" href="#top"><svg viewBox="2 14 216 164" aria-hidden="true"><use href="#head" width="220" height="180" style="--c:#ffb05e;--c2:#ec8436;--c3:#ffe9cc"/></svg>Lloyd QA Portfolio <svg class="i bean" aria-hidden="true"><use href="#bean"/></svg></a><div class="links" id="links"><i class="ind" id="ind"></i><a href="#hunt"><svg class="i" aria-hidden="true"><use href="#lens"/></svg> Bug hunt</a><a href="#tests"><svg class="i" aria-hidden="true"><use href="#list"/></svg> Test work</a><a href="#api"><svg class="i" aria-hidden="true"><use href="#plug"/></svg> API</a><a href="#experience"><svg class="i" aria-hidden="true"><use href="#star"/></svg> Experience</a><a href="#tools"><svg class="i" aria-hidden="true"><use href="#toolbox"/></svg> Tools</a><a href="#contact"><svg class="i" aria-hidden="true"><use href="#mail"/></svg> Contact</a></div><button class="nb" id="theme" type="button" aria-pressed="false" aria-label="Dark theme" title="Switch between light and dark"><svg class="i m" aria-hidden="true"><use href="#moon"/></svg><svg class="i s" aria-hidden="true"><use href="#sun"/></svg></button><button class="nb" id="burger" type="button" aria-expanded="false" aria-controls="links" aria-label="Menu"><i></i><i></i><i></i></button><div class="trail" id="trail" aria-hidden="true"><i></i><svg viewBox="0 0 60 44"><use href="#bug"/></svg></div></nav>
 <header class="hero" id="top">

@@ -9,11 +9,23 @@ test.beforeEach(async ({ page }) => {
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ contentType: 'text/css', body: '' }));
 });
 
-test('intro shows once per visit, then gets out of the way', async ({ page }) => {
-  await page.goto('/');
-  await expect(intro(page)).toBeVisible();
-  await expect(intro(page)).toBeHidden({ timeout: 4000 });
+test('intro shows the motto on every load, then gets out of the way', async ({ page }) => {
+  for (const url of ['/', '/', '/#top']) {
+    await page.goto('about:blank');
+    await page.goto(url);
+    await expect(intro(page)).toBeVisible();
+    await expect(intro(page)).toContainText('Make it work. Make it right. Make it fast.');
+    await expect(intro(page)).toBeHidden({ timeout: 4500 });
+  }
   await page.reload();
+  await expect(intro(page)).toBeVisible();
+});
+
+test('intro does not replay when moving between sections', async ({ page }) => {
+  await page.goto('/');
+  await expect(intro(page)).toBeHidden({ timeout: 4500 });
+  await page.getByRole('navigation').getByRole('link', { name: 'Tools', exact: true }).click();
+  await expect(page.locator('#tools')).toBeInViewport();
   await expect(intro(page)).toBeHidden();
 });
 
@@ -116,7 +128,7 @@ for (const width of [360, 768, 1440]) {
     page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
-    await expect(intro(page)).toBeHidden({ timeout: 4000 });
+    await expect(intro(page)).toBeHidden({ timeout: 4500 });
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     for (let y = 0; y < height; y += 600) {
       await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);

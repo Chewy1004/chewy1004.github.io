@@ -8,10 +8,10 @@ A one-page portfolio with a small café order form that contains five planted bu
     npx playwright install chromium
     npm test
 
-There are two suites, and a healthy run reports 28 passed:
+There are two suites, and a healthy run reports 29 passed:
 
 - `tests/cafe.spec.ts` has the 16 café test cases. Five are marked `test.fail()` because they cover the planted bugs.
-- `tests/site.spec.ts` has 12 checks for the website: intro, menu, themes, bug reports and screen sizes.
+- `tests/site.spec.ts` has 13 checks for the website: intro, menu, themes, bug reports and screen sizes.
 
 ## Run the API tests
 
