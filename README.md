@@ -8,7 +8,10 @@ A one-page portfolio with a small café order form that contains five planted bu
     npx playwright install chromium
     npm test
 
-Sixteen tests run. Five are marked `test.fail()` because they cover the planted bugs, so a healthy run reports 16 passed.
+There are two suites, and a healthy run reports 28 passed:
+
+- `tests/cafe.spec.ts` has the 16 café test cases. Five are marked `test.fail()` because they cover the planted bugs.
+- `tests/site.spec.ts` has 12 checks for the website: intro, menu, themes, bug reports and screen sizes.
 
 ## Run the API tests
 
@@ -17,3 +20,7 @@ Sixteen tests run. Five are marked `test.fail()` because they cover the planted 
     npm run test:api:known   # 2 requests that fail because of planted bugs
 
 You can also import `cafe-api/cafe.postman_collection.json` into Postman and run it there. The API runs on your computer only; GitHub Pages hosts just the website.
+
+## Credits
+
+Tool icons come from [Devicon](https://devicon.dev) and [Lobe Icons](https://lobehub.com/icons), both MIT licensed. The logos belong to their owners.
