@@ -3,9 +3,9 @@
   "private": true,
   "scripts": {
     "test": "playwright test",
-    "api": "node api/server.js",
-    "test:api": "newman run api/cafe.postman_collection.json --folder Regression",
-    "test:api:known": "newman run api/cafe.postman_collection.json --folder \"Known defects\""
+    "api": "node cafe-api/server.js",
+    "test:api": "newman run cafe-api/cafe.postman_collection.json --folder Regression",
+    "test:api:known": "newman run cafe-api/cafe.postman_collection.json --folder \"Known defects\""
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
