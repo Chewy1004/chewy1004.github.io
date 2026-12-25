@@ -17,10 +17,3 @@ Sixteen tests run. Five are marked `test.fail()` because they cover the planted 
     npm run test:api:known   # 2 requests that fail because of planted bugs
 
 You can also import `cafe-api/cafe.postman_collection.json` into Postman and run it there. The API runs on your computer only; GitHub Pages hosts just the website.
-
-## Put it online with GitHub Pages
-
-1. Create a public repository named `YOUR-USERNAME.github.io`.
-2. Upload everything in this folder, including `.github`.
-3. Open Settings, then Pages. Under "Build and deployment", choose "Deploy from a branch", then `main` and `/ (root)`.
-4. After a minute or two the site is at `https://YOUR-USERNAME.github.io`.
