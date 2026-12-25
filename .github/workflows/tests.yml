@@ -1,0 +1,23 @@
+name: Playwright tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - name: API regression
+        run: |
+          node cafe-api/server.js &
+          sleep 2
+          npm run test:api
+      - name: API known defects (failures expected)
+        run: npm run test:api:known
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: playwright-report, path: playwright-report }
