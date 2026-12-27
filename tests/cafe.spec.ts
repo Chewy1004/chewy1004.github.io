@@ -20,7 +20,10 @@ async function expectSummary(page: Page, lines: Record<string, string>) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  // The order form opens in its own window. The 3D scene behind it is not needed here.
+  await page.route(/three\.min\.js/, (route) => route.abort());
+  await page.goto('/#hunt');
+  await expect(page.getByLabel('Latte quantity')).toBeVisible();
 });
 
 test('TC-01 quantity stops at the upper limit', async ({ page }) => {

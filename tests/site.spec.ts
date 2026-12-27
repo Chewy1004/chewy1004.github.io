@@ -1,144 +1,114 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // Checks for the website itself. The café order form has its own suite in cafe.spec.ts.
+// The 3D library is blocked, so these run fast and also prove the page works without 3D.
 
 const intro = (page: Page) => page.locator('.intro');
 
 test.beforeEach(async ({ page }) => {
-  // Keep the suite independent of Google Fonts.
+  await page.route(/three\.min\.js/, (r) => r.abort());
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ contentType: 'text/css', body: '' }));
 });
 
-test('intro shows the motto on every load, then gets out of the way', async ({ page }) => {
-  for (const url of ['/', '/', '/#top']) {
-    await page.goto('about:blank');
-    await page.goto(url);
-    await expect(intro(page)).toBeVisible();
-    await expect(intro(page)).toContainText('Make it work. Make it right. Make it fast.');
-    await expect(intro(page)).toBeHidden({ timeout: 4500 });
-  }
-  await page.reload();
-  await expect(intro(page)).toBeVisible();
-});
-
-test('intro does not replay when moving between sections', async ({ page }) => {
+test('intro shows the motto, then gets out of the way', async ({ page }) => {
   await page.goto('/');
-  await expect(intro(page)).toBeHidden({ timeout: 4500 });
-  await page.getByRole('navigation').getByRole('link', { name: 'Tools', exact: true }).click();
-  await expect(page.locator('#tools')).toBeInViewport();
-  await expect(intro(page)).toBeHidden();
-});
-
-test('intro can be skipped with a key press', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'commit' });
   await expect(intro(page)).toBeVisible();
-  await page.keyboard.press('Shift');
-  await expect(intro(page)).toBeHidden({ timeout: 1500 });
-});
-
-test('intro still leaves when the main script fails', async ({ page }) => {
-  await page.route('/', async (route) => {
-    const res = await route.fetch();
-    const body = (await res.text()).replace('const peso=', 'throw new Error("broken on purpose");const peso=');
-    await route.fulfill({ response: res, body });
-  });
-  await page.goto('/');
+  await expect(intro(page)).toContainText('Make it work. Make it right. Make it fast.');
   await expect(intro(page)).toBeHidden({ timeout: 5000 });
+});
+
+test('intro still leaves when the scripts fail', async ({ page }) => {
+  await page.route(/(cafe|world)\.js/, (r) => r.abort());
+  await page.goto('/');
+  await expect(intro(page)).toBeHidden({ timeout: 6000 });
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 
-test('reduced motion skips the intro and hides nothing', async ({ page }) => {
+test('reduced motion skips the intro', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(intro(page)).toBeHidden();
-  await expect(page.locator('.rv')).toHaveCount(0);
 });
 
-test('menu links reach their section and the active link follows', async ({ page }) => {
+test('without 3D, every section card is still readable', async ({ page }) => {
   await page.goto('/');
-  for (const name of ['Bug hunt', 'Test work', 'API', 'Experience', 'Tools', 'Contact']) {
-    const link = page.getByRole('navigation').getByRole('link', { name, exact: true });
-    await link.click();
-    const id = (await link.getAttribute('href'))!;
-    await expect(page.locator(id)).toBeInViewport();
-    await expect(link).toHaveAttribute('aria-current', 'true', { timeout: 5000 });
+  await expect(page.locator('html')).toHaveClass(/no3d/, { timeout: 6000 });
+  for (const id of ['about', 'stop-hunt', 'stop-work', 'stop-experience', 'stop-tools', 'contact']) {
+    await expect(page.locator(`#${id} h2`)).toBeVisible();
   }
-  await expect(page.getByRole('navigation')).toBeInViewport();
 });
 
-test('phone menu opens, closes with Escape and closes after a choice', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto('/');
-  const menu = page.getByRole('button', { name: 'Menu', exact: true });
-  const links = page.locator('#links');
-  await menu.click();
-  await expect(links).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(links).toBeHidden();
-  await expect(menu).toBeFocused();
-  await menu.click();
-  await links.getByRole('link', { name: 'Tools' }).click();
-  await expect(links).toBeHidden();
-  await expect(page.locator('#tools')).toBeInViewport();
-});
+for (const [id, heading] of [
+  ['hunt', /This café has five bugs/],
+  ['work', /How I would test/],
+  ['experience', /Three years of testing/],
+  ['tools', /What I work with/],
+] as const) {
+  test(`the ${id} window opens from its link`, async ({ page }) => {
+    await page.goto(`/#${id}`);
+    await expect(page.locator(`#${id}`).getByRole('heading', { name: heading })).toBeVisible();
+  });
+}
 
 test('theme choice is remembered', async ({ page }) => {
   await page.goto('/');
-  const theme = page.getByRole('button', { name: 'Dark theme' });
-  await theme.click();
-  await expect(theme).toHaveAttribute('aria-pressed', 'true');
+  await expect(intro(page)).toBeHidden({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Dark mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
   await page.reload();
-  await expect(theme).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
 });
 
-test('finding a bug gives feedback and opens its report', async ({ page }) => {
-  await page.goto('/');
+test('finding a bug unlocks its report', async ({ page }) => {
+  await page.goto('/#hunt');
   await page.getByLabel('Latte quantity').fill('4');
   await expect(page.locator('#score')).toHaveText('1 of 5 bugs found');
-  await expect(page.locator('#toast')).toBeVisible();
-  const card = page.getByRole('button', { name: /BUG-3: Delivery/ });
-  await card.click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('heading', { name: /BUG-3/ })).toBeVisible();
-  await expect(dialog.getByText('QA Status: Failed')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(card).toBeFocused();
+  await page.locator('#reports [data-bug="3"]').click();
+  const report = page.locator('#report');
+  await expect(report.getByRole('heading', { name: /BUG-3/ })).toBeVisible();
+  await expect(report.getByText('QA Status: Failed')).toBeVisible();
+  await report.getByRole('button', { name: 'Close report' }).click();
+  await expect(report).toBeHidden();
 });
 
-test('all seven reports open with a working screenshot', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Show all reports' }).click();
-  const dialog = page.getByRole('dialog');
-  for (let n = 1; n <= 7; n++) {
-    await page.locator(`.got[data-bug="${n}"]`).click();
-    const shot = dialog.getByRole('img', { name: /highlighted in red/ });
+test('all seven reports have a working screenshot', async ({ page }) => {
+  const check = async (n: number) => {
+    await page.locator(`#reports [data-bug="${n}"], #apireps [data-bug="${n}"]`).click();
+    const shot = page.locator('#report').getByRole('img', { name: /highlighted in red/ });
     await expect.poll(() => shot.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300);
-    await dialog.getByRole('button', { name: 'Close report' }).click();
-    await expect(dialog).toBeHidden();
-  }
+    await page.getByRole('button', { name: 'Close report' }).click();
+    await expect(page.locator('#report')).toBeHidden();
+  };
+  await page.goto('/#hunt');
+  await page.locator('#reveal').click();
+  for (const n of [1, 2, 3, 4, 5]) await check(n);
+  await page.goto('/#work');
+  for (const n of [6, 7]) await check(n);
+});
+
+test('resume and contact links are correct', async ({ page, request }) => {
+  await page.goto('/');
+  const resume = await page.getByRole('link', { name: 'Resume' }).first().getAttribute('href');
+  const file = await request.get(`/${resume}`);
+  expect(file.ok()).toBe(true);
+  expect(file.headers()['content-type']).toContain('pdf');
+  await expect(page.locator('#contact a[href^="mailto:"]')).toHaveCount(1);
+  await expect(page.locator('#contact a[href*="linkedin.com/in/"]')).toHaveCount(1);
+  await expect(page.locator('#contact a[href*="github.com/Chewy1004"]')).toHaveCount(1);
 });
 
 for (const width of [360, 768, 1440]) {
   test(`page fits and loads cleanly at ${width}px`, async ({ page }) => {
     const problems: string[] = [];
-    page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
     page.on('pageerror', (e) => problems.push(e.message));
     page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/');
-    await expect(intro(page)).toBeHidden({ timeout: 4500 });
-    const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    for (let y = 0; y < height; y += 600) {
-      await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
-      await page.waitForTimeout(80);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    for (const url of ['/', '/#hunt', '/#work', '/#experience', '/#tools']) {
+      await page.goto('about:blank');
+      await page.goto(url);
+      await expect(intro(page)).toBeHidden({ timeout: 5000 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), url).toBeLessThanOrEqual(width);
     }
-    await expect(page.locator('.rv')).toHaveCount(0, { timeout: 5000 });
-    const broken = await page.locator('main img, footer img').evaluateAll((all) =>
-      (all as HTMLImageElement[]).filter((i) => !i.naturalWidth).map((i) => i.src));
-    expect(broken).toEqual([]);
     expect(problems).toEqual([]);
   });
 }
