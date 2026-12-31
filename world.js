@@ -6,7 +6,26 @@ const STOPS = [['home', 'Café'], ['about', 'About me'], ['stop-hunt', 'Bug hunt
 
 /* ---------- page controls that work without 3D ---------- */
 root.classList.add('js');
-$('role').innerHTML = [...'Software QA Engineer'].map((c, i) => c === ' ' ? ' ' : `<i aria-hidden="true" style="--i:${i}">${c}</i>`).join('');
+// The title: letters tumble in, kittens peek over some of them, Q has cat ears and a ladybug dots the i.
+const COATS = { 1: ['#ffb05e', '#ec8436', '#ffe9cc'], 5: ['#b49ad4', '#8f74b8', '#efe6f8'], 13: ['#fff1dc', '#efcb9c', '#fffaf2'], 17: ['#b5bdc9', '#818b9c', '#eef1f5'] };
+const letter = (c, i) => {
+  const k = COATS[i], extra = k ? `<span class="pk"><svg viewBox="0 0 220 180"><use href="#head" width="220" height="180" style="--c:${k[0]};--c2:${k[1]};--c3:${k[2]}"/></svg></span>`
+    : c === 'Q' ? '<svg class="ears" viewBox="0 0 60 22"><g><path d="M5 21L8 3q1-2 3 0l13 13z" fill="#f7a061" stroke="#5a3425" stroke-width="3" stroke-linejoin="round"/></g><g><path d="M55 21L52 3q-1-2-3 0L36 16z" fill="#f7a061" stroke="#5a3425" stroke-width="3" stroke-linejoin="round"/></g></svg>'
+      : c === 'i' ? '<svg class="dotbug" viewBox="0 0 60 44"><use href="#bug" width="60" height="44"/></svg>' : '';
+  return `<i style="--i:${i}">${c === 'i' ? '\u0131' : c}${extra}</i>`;
+};
+$('role').innerHTML = '<span class="sr">Software QA Engineer</span><span aria-hidden="true">' + [...'Software QA Engineer'].map((c, i) => c === ' ' ? ' ' : letter(c, i)).join('') + '</span>';
+const stamp = (x, y, icon) => { if (calm) return; const e = document.createElement('div'); e.className = 'stamp'; e.style.left = x + 'px'; e.style.top = y + 'px'; e.innerHTML = `<svg viewBox="0 0 32 32"><use href="#${icon}"/></svg>`; e.onanimationend = () => e.remove(); document.body.append(e); };
+addEventListener('pointerdown', e => { if (!(e.target.closest && e.target.closest('input'))) stamp(e.clientX, e.clientY, 'bean'); });
+const jelly = el => calm || el.animate([{ transform: 'none' }, { transform: 'scale(1.250,.7)' }, { transform: 'translateY(-.32em) rotate(-8deg) scale(.88,1.180)' }, { transform: 'scale(1.140,.86)' }, { transform: 'scale(.96,1.050)' }, { transform: 'none' }], { duration: 620, easing: 'ease-out' });
+document.querySelectorAll('.r i').forEach(el => { el.onpointerenter = () => { jelly(el); const b = el.querySelector('.dotbug'); if (b && !calm) { b.classList.add('fly'); b.onanimationend = () => b.classList.remove('fly'); } }; });
+const kits = [...document.querySelectorAll('.pk')]; let lastKit = -1;
+kits.forEach(k => k.onpointerdown = e => { k.classList.remove('peek'); stamp(e.clientX, e.clientY - 26, 'heart'); });
+if (calm) kits[1].classList.add('peek'); else setInterval(() => {
+  if (document.hidden || cur !== 0 || tray || root.dataset.enter === 'wait') return;
+  let n; do n = Math.floor(Math.random() * kits.length); while (n === lastKit); lastKit = n;
+  kits[n].classList.add('peek'); jelly(kits[n].parentElement); setTimeout(() => kits[n].classList.remove('peek'), 2100);
+}, 2500);
 $('menu3').innerHTML = STOPS.slice(1).map(([id, n]) => `<a href="#${id}">${n}</a>`).join('');
 $('pips').innerHTML = STOPS.map(([, n], i) => `<button data-i="${i}" aria-label="Go to ${n}"><i></i></button>`).join('');
 const cards = STOPS.map(([id]) => document.querySelector('#' + id + ' .card'));
@@ -297,9 +316,9 @@ function world() {
   addEventListener('pointermove', e => {
     ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1;
     const c = cards[cur]; if (c && e.pointerType === 'mouse') { c.style.setProperty('--ry', ptr.x * 7 + 'deg'); c.style.setProperty('--rx', -ptr.y * 6 + 'deg'); }
-    if (drag) { const I = isles[drag.i], dx = e.clientX - drag.x; I.v = dx * .009; I.r += I.v; drag.x = e.clientX; drag.m += Math.abs(dx); } else if (e.target === canvas && e.pointerType === 'mouse') { hot = aim(e); canvas.style.cursor = hot ? 'pointer' : 'grab'; }
+    if (drag) { const I = isles[drag.i], dx = e.clientX - drag.x; I.v = dx * .009; I.r += I.v; drag.x = e.clientX; drag.m += Math.abs(dx); } else if (e.target === canvas && e.pointerType === 'mouse') { hot = aim(e); canvas.style.cursor = !hot ? 'var(--grab)' : hot.userData.bug ? 'var(--lens)' : 'var(--tap)'; }
   });
-  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, m: 0, i: Math.round(prog) }; }); let moved = 0;['pointerup', 'pointercancel'].forEach(n => addEventListener(n, () => { moved = drag ? drag.m : 0; drag = null; }));
+  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, m: 0, i: Math.round(prog) }; if (!hot) canvas.style.cursor = 'var(--fist)'; }); let moved = 0;['pointerup', 'pointercancel'].forEach(n => addEventListener(n, () => { moved = drag ? drag.m : 0; if (drag) canvas.style.cursor = 'var(--grab)'; drag = null; }));
   canvas.addEventListener('click', e => {
     if (moved > 8) return; const o = aim(e), d = o && o.userData; if (!d) return;
     if (d.bug) grab(d.bug); else if (d.cat) { const c = d.cat; c.j = c.j || .001; $('say').textContent = c.lines[c.n++ % c.lines.length]; $('say').classList.add('on'); talker = c; talkT = 2.2; } else if (d.isle) go(d.isle);
