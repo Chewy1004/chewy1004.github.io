@@ -29,7 +29,13 @@ if (calm) kits[1].classList.add('peek'); else setInterval(() => {
 $('menu3').innerHTML = STOPS.slice(1).map(([id, n]) => `<a href="#${id}">${n}</a>`).join('');
 $('pips').innerHTML = STOPS.map(([, n], i) => `<button data-i="${i}" aria-label="Go to ${n}"><i></i></button>`).join('');
 const cards = STOPS.map(([id]) => document.querySelector('#' + id + ' .card'));
-const stopY = i => { const e = $(STOPS[i][0]); return e.offsetTop + e.offsetHeight / 2 - innerHeight / 2; };
+// Stop positions are measured once, not on every frame. On phones the address bar sliding
+// in and out also fires resize; that changes nothing here, so it is ignored.
+const phone = matchMedia('(pointer:coarse)').matches;
+let stops = null, seenW = innerWidth, seenH = innerHeight;
+const realResize = () => { if (phone && innerWidth === seenW && Math.abs(innerHeight - seenH) < 150) return false; seenW = innerWidth; seenH = innerHeight; return true; };
+const stopY = i => (stops = stops || STOPS.map(([id]) => { const e = $(id); return e.offsetTop + e.offsetHeight / 2 - seenH / 2; }))[i];
+addEventListener('resize', () => { if (realResize()) stops = null; }); new ResizeObserver(() => { stops = null; }).observe(document.body);
 const go = i => scrollTo({ top: stopY(i), behavior: calm ? 'auto' : 'smooth' });
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]'), d = e.target.closest('.pips [data-i]');
@@ -88,8 +94,8 @@ addEventListener('scroll', () => mark(scrollStop()), { passive: true }); mark(sc
 
 function world() {
   const T = THREE, INK = '#5a3425';
-  const canvas = $('world'), R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  R.outputEncoding = T.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  const canvas = $('world'), R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  R.outputEncoding = T.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = phone ? T.PCFShadowMap : T.PCFSoftShadowMap;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(34, 1, .5, 120);
   const col = c => new T.Color(c).convertSRGBToLinear();
   scene.fog = new T.Fog(col('#ffe9cd'), 26, 62);
@@ -104,6 +110,16 @@ function world() {
   const glow = new T.MeshBasicMaterial({ vertexColors: true });
   const kit = () => {
     const P = [], N = [], C = [], O = [];
+    // Share identical corners between triangles: same picture, far fewer points to process.
+    const shared = (g, n) => {
+      const names = Object.keys(g.attributes), src = names.map(k => g.attributes[k].array), out = names.map(() => []), seen = new Map(), idx = new Uint32Array(n); let next = 0;
+      for (let i = 0; i < n; i++) {
+        let key = ''; for (const a of src) key += Math.round(a[i * 3] * 1e4) + ',' + Math.round(a[i * 3 + 1] * 1e4) + ',' + Math.round(a[i * 3 + 2] * 1e4) + ';';
+        let at = seen.get(key); if (at === undefined) { seen.set(key, at = next++); src.forEach((a, j) => out[j].push(a[i * 3], a[i * 3 + 1], a[i * 3 + 2])); }
+        idx[i] = at;
+      }
+      names.forEach((k, j) => g.setAttribute(k, new T.Float32BufferAttribute(out[j], 3))); g.setIndex(new T.BufferAttribute(next < 65536 ? new Uint16Array(idx) : idx, 1)); return g;
+    };
     const k = {
       add(g, color, p = [0, 0, 0], r = [0, 0, 0], s = 1, o = .045) {
         g = g.index ? g.toNonIndexed() : g;
@@ -119,15 +135,15 @@ function world() {
       },
       mesh(mat = toon) {
         const G = new T.Group(), g = new T.BufferGeometry();
-        g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+        g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); shared(g, P.length / 3);
         const m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = mat === toon; G.add(m);
-        if (O.length) { const h = new T.BufferGeometry(); h.setAttribute('position', new T.Float32BufferAttribute(O, 3)); G.add(new T.Mesh(h, inkMat)); }
+        if (O.length) { const h = new T.BufferGeometry(); h.setAttribute('position', new T.Float32BufferAttribute(O, 3)); shared(h, O.length / 3); G.add(new T.Mesh(h, inkMat)); }
         return G;
       }
     };
     return k;
   };
-  const S = (r = 1, w = 22, h = 14) => new T.SphereGeometry(r, w, h), Y = (a, b, h, s = 36) => new T.CylinderGeometry(a, b, h, s), K = (r, h, s = 20) => new T.ConeGeometry(r, h, s);
+  const S = (r = 1, w = phone ? 18 : 22, h = phone ? 12 : 14) => new T.SphereGeometry(r, w, h), Y = (a, b, h, s = phone ? 28 : 36) => new T.CylinderGeometry(a, b, h, s), K = (r, h, s = 20) => new T.ConeGeometry(r, h, s);
   const O = (r, t, arc = Math.PI * 2, a = 12, b = 40) => new T.TorusGeometry(r, t, a, b, arc);
   const tube = (pts, r, n = 24) => new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), n, r, 8);
   const box = (w, h, d, r = .12) => {
@@ -325,8 +341,12 @@ function world() {
   });
 
   /* ---------- camera and loop ---------- */
-  let prog = scrollStop(), W, H, tall, nk = night;
-  const size = () => { W = innerWidth; H = canvas.clientHeight || innerHeight; R.setPixelRatio(Math.min(devicePixelRatio, W < 860 ? 1.6 : 1.75)); R.setSize(W, H, false); tall = W < 861; };
+  let prog = scrollStop(), W, H, tall, nk = night, sharp = 1, shown = '';
+  const size = () => {
+    W = innerWidth; H = canvas.clientHeight || innerHeight; tall = W < 861;
+    const pr = Math.min(devicePixelRatio, W < 860 ? 1.6 : 1.75) * sharp, now = W + 'x' + H + '@' + pr; if (now === shown) return; shown = now; // rebuilding the canvas is slow, so only when needed
+    R.setPixelRatio(pr); R.setSize(W, H, false);
+  };
   addEventListener('resize', size); size();
   const LIFT = [0, .95, .3, .7, .3, .8, 0], view = i => { const a = rad(ANG[i]), p = isles[i].g.position, near = i ? RING + 11.5 + LIFT[i] * 2.6 : tall ? 17.5 : 22.5 * clamp(860 / innerHeight, 1, 1.4); return { a, r: near, h: i ? isles[i].y + 3.8 + LIFT[i] * .75 : 4.6, t: new T.Vector3(p.x, isles[i].y + (i ? .7 + LIFT[i] * .75 : 1.25), p.z), sx: tall || !i ? 0 : (i % 2 ? .17 : -.17), sy: tall ? (i ? -.2 : .13) : i ? 0 : .275 }; };
   const fogDay = col('#ffe9cd'), fogNight = col('#6d4a68'), tgt = new T.Vector3(), q = new T.Vector3(), M4 = new T.Matrix4(), Q = new T.Quaternion(), EU = new T.Euler(), SC = new T.Vector3();
@@ -350,9 +370,18 @@ function world() {
     R.render(scene, cam);
     if (talker) { talkT -= dt; talker.H.getWorldPosition(q); q.y += 1.05; q.project(cam); $('say').style.left = clamp((q.x + 1) / 2 * W, 90, W - 90) + 'px'; $('say').style.top = (1 - q.y) / 2 * H + 'px'; if (talkT < 0) { $('say').classList.remove('on'); talker = null; } }
   }
-  const clock = new T.Clock(); let T0 = 0, manual = false;
-  const loop = () => { if (manual) return; requestAnimationFrame(loop); const dt = Math.min(.05, clock.getDelta()); T0 += dt; if (tray && performance.now() - trayAt > 1300) return; frame(T0, dt); };
-  window.__cafe = { cam, step(t, n = 60) { manual = true; for (let i = 0; i < n; i++) prog = scrollStop(); frame(t, .016); }, night() { nk = night; }, bugs, grab, isles, R, cats };
+  // If frames run slow, lower the sharpness a step. If that does not help (Low Power Mode caps the speed), put it back.
+  let took = [], last = 0, before = 0, settled = false; const STEPS = [1, .84, .7];
+  const watch = now => {
+    const d = now - last; last = now; if (settled || document.hidden || d > 250 || T0 < 2) return; took.push(d); if (took.length < 50) return;
+    const mid = took.sort((a, b) => a - b)[25]; took = []; const s = STEPS.indexOf(sharp);
+    if (before && mid > before * .88) { sharp = STEPS[s - 1]; settled = true; size(); return; }
+    if (mid < 20 || s === STEPS.length - 1) { settled = mid < 20 && !before ? false : true; return; }
+    before = mid; sharp = STEPS[s + 1]; size();
+  };
+  let odd = 0; const clock = new T.Clock(); let T0 = 0, manual = false;
+  const loop = () => { if (manual) return; requestAnimationFrame(loop); const dt = Math.min(.05, clock.getDelta()); T0 += dt; if (tray && performance.now() - trayAt > 1300) { took = []; return; } watch(performance.now()); if (phone) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++odd % 2 === 1; } frame(T0, dt); };
+  window.__cafe = { cam, step(t, n = 60) { manual = true; R.shadowMap.autoUpdate = true; for (let i = 0; i < n; i++) prog = scrollStop(); frame(t, .016); }, night() { nk = night; }, bugs, grab, isles, R, cats };
   loop();
 }
 
